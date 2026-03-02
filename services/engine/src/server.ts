@@ -4,6 +4,7 @@ import express from "express";
 import pinoHttp from "pino-http";
 import { z } from "zod";
 import { Server as SocketIoServer } from "socket.io";
+import { AGENT_STYLES } from "@poker/shared";
 import { loadConfig } from "./config";
 import { logger } from "./logger";
 import { PokerEngineService } from "./poker/engine-service";
@@ -21,6 +22,7 @@ const RegisterAgentSchema = z
     id: z.string().min(1),
     name: z.string().min(1),
     type: z.enum(["MOCK", "LLM"]),
+    style: z.enum(AGENT_STYLES).nullable().optional(),
     prompt: z.string().min(1),
     model: z.string().nullable().optional(),
     seed: z.string().min(1)

@@ -1,7 +1,9 @@
 import {
+  AGENT_STYLES,
   DEFAULT_SEATS_PER_TABLE,
   DEFAULT_STARTING_STACK,
   DEFAULT_TIMEOUT_MS,
+  type AgentStyle,
   toBool,
   toInt
 } from "@poker/shared";
@@ -17,8 +19,23 @@ export type OrchestratorConfig = {
   reserveAgentCount: number;
   timeoutThreshold: number;
   defaultAgentType: "MOCK" | "LLM";
+  agentStyleRotation: AgentStyle[];
   decisionTimeoutMs: number;
   autoStart: boolean;
+};
+
+const parseStyles = (raw: string | undefined): AgentStyle[] => {
+  if (!raw) return ["TIGHT_AGGRESSIVE", "BALANCED", "AGGRESSIVE", "DEFENSIVE", "LOOSE_AGGRESSIVE", "TRICKY"];
+
+  const allowed = new Set<string>(AGENT_STYLES);
+  const parsed = raw
+    .split(",")
+    .map((entry) => entry.trim().toUpperCase())
+    .filter((entry): entry is AgentStyle => allowed.has(entry));
+
+  return parsed.length > 0
+    ? parsed
+    : ["TIGHT_AGGRESSIVE", "BALANCED", "AGGRESSIVE", "DEFENSIVE", "LOOSE_AGGRESSIVE", "TRICKY"];
 };
 
 export const loadConfig = (): OrchestratorConfig => ({
@@ -33,6 +50,7 @@ export const loadConfig = (): OrchestratorConfig => ({
   timeoutThreshold: toInt(process.env.AGENT_TIMEOUT_THRESHOLD, 40),
   defaultAgentType:
     process.env.DEFAULT_AGENT_TYPE === "MOCK" ? "MOCK" : "LLM",
+  agentStyleRotation: parseStyles(process.env.AGENT_STYLE_ROTATION),
   decisionTimeoutMs: toInt(process.env.TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
   autoStart: toBool(process.env.AUTO_START, false)
 });

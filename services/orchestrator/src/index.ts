@@ -1,7 +1,7 @@
 import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
-import { sleep } from "@poker/shared";
+import { sleep, type AgentStyle } from "@poker/shared";
 import { loadConfig } from "./config";
 import { logger } from "./logger";
 
@@ -25,6 +25,36 @@ type LeaderboardRow = {
   timeouts: number;
   invalidActions: number;
 };
+
+const styleLabel = (style: AgentStyle): string => {
+  if (style === "LOOSE_AGGRESSIVE") return "Loose Aggressive";
+  if (style === "TIGHT_AGGRESSIVE") return "Tight Aggressive";
+  return `${style.slice(0, 1)}${style.slice(1).toLowerCase()}`;
+};
+
+const styleDirective = (style: AgentStyle): string => {
+  if (style === "AGGRESSIVE") {
+    return "Play aggressive: pressure with frequent raises when legal.";
+  }
+  if (style === "DEFENSIVE") {
+    return "Play defensive: tighter calls, stronger fold discipline, fewer marginal raises.";
+  }
+  if (style === "LOOSE_AGGRESSIVE") {
+    return "Play loose-aggressive: enter more pots and drive action with raises.";
+  }
+  if (style === "TIGHT_AGGRESSIVE") {
+    return "Play tight-aggressive: selective hand entry, assertive betting with strength.";
+  }
+  if (style === "TRICKY") {
+    return "Play tricky: mix lines, occasional traps, and selective bluffs.";
+  }
+  return "Play balanced: solid fundamentals with controlled risk.";
+};
+
+const promptForStyle = (style: AgentStyle, reserve: boolean): string =>
+  reserve
+    ? `You are a backup poker agent. ${styleDirective(style)} Return strict JSON action output only.`
+    : `You are an autonomous poker agent. ${styleDirective(style)} Return strict JSON action output only.`;
 
 const jsonHeaders = { "Content-Type": "application/json" };
 
@@ -60,16 +90,20 @@ const run = async () => {
     for (let i = 0; i < total; i += 1) {
       const isReserve = i >= totalPrimary;
       const id = isReserve ? `reserve-${i - totalPrimary + 1}` : `agent-${i + 1}`;
+      const style: AgentStyle = isReserve
+        ? "BALANCED"
+        : config.agentStyleRotation[i % config.agentStyleRotation.length]!;
       await request("/agents/register", {
         method: "POST",
         headers: jsonHeaders,
         body: JSON.stringify({
           id,
-          name: isReserve ? `Reserve ${i - totalPrimary + 1}` : `Agent ${i + 1}`,
+          name: isReserve
+            ? `Reserve ${i - totalPrimary + 1} (${styleLabel(style)})`
+            : `Agent ${i + 1} (${styleLabel(style)})`,
           type: config.defaultAgentType,
-          prompt: isReserve
-            ? "You are a backup poker agent. Always return strict JSON action output."
-            : "You are an autonomous poker agent. Play tight-aggressive and return strict JSON action output.",
+          style,
+          prompt: promptForStyle(style, isReserve),
           model: process.env.OLLAMA_MODEL ?? null,
           seed: `seed-${id}`
         })

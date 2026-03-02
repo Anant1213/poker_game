@@ -165,6 +165,7 @@ docker compose -f infra/docker-compose.yml --profile ollama up --build
 - `ORCHESTRATOR_TICK_MS` (default `800`)
 - `AGENT_TIMEOUT_THRESHOLD` (default `40`)
 - `AUTO_START` (default `false`; set `true` for continuous autonomous start loop)
+- `AGENT_STYLE_ROTATION` (comma-separated style cycle for seats; default `TIGHT_AGGRESSIVE,BALANCED,AGGRESSIVE,DEFENSIVE,LOOSE_AGGRESSIVE,TRICKY`)
 
 ### Agent Runner
 
@@ -248,6 +249,7 @@ curl -X POST http://localhost:4100/agents/register \
     "id":"agent-custom-1",
     "name":"Custom Agent",
     "type":"MOCK",
+    "style":"AGGRESSIVE",
     "prompt":"Play tight-aggressive and return strict JSON.",
     "model":null,
     "seed":"seed-agent-custom-1"
@@ -263,6 +265,7 @@ curl -X POST http://localhost:4100/tables/<tableId>/seat \
 ```
 
 3. For Ollama-backed agents, set `type: "LLM"` and configure `OLLAMA_URL` + `OLLAMA_MODEL`.
+4. Optional styles supported: `BALANCED`, `AGGRESSIVE`, `DEFENSIVE`, `LOOSE_AGGRESSIVE`, `TIGHT_AGGRESSIVE`, `TRICKY`.
 
 ## Troubleshooting
 

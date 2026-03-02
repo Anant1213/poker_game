@@ -26,11 +26,19 @@ export type AgentDecisionResponse = z.infer<typeof AgentDecisionResponseSchema>;
 export type PublicEvent = z.infer<typeof PublicEventSchema>;
 
 export type AgentKind = "MOCK" | "LLM";
+export type AgentStyle =
+  | "BALANCED"
+  | "AGGRESSIVE"
+  | "DEFENSIVE"
+  | "LOOSE_AGGRESSIVE"
+  | "TIGHT_AGGRESSIVE"
+  | "TRICKY";
 
 export type AgentProfile = {
   id: string;
   name: string;
   type: AgentKind;
+  style?: AgentStyle | null;
   prompt: string;
   model?: string | null;
   seed: string;

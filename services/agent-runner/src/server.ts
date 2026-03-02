@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import pinoHttp from "pino-http";
 import {
+  AGENT_STYLES,
   AgentDecisionRequestSchema,
   AgentDecisionResponseSchema,
   type AgentAction,
@@ -13,12 +14,14 @@ import { loadConfig } from "./config";
 import { logger } from "./logger";
 import { decideWithLlm } from "./agents/llm-agent";
 import { decideWithMockAgent } from "./agents/mock-agent";
+import { normalizeAgentStyle, stylePromptLine } from "./agents/style";
 
 const RegisterSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),
     type: z.enum(["MOCK", "LLM"]),
+    style: z.enum(AGENT_STYLES).nullable().optional(),
     prompt: z.string().min(1),
     model: z.string().nullable().optional(),
     seed: z.string().min(1)
@@ -119,10 +122,14 @@ export const createAgentRunnerServer = async () => {
         id: request.agentId,
         name: request.agentId,
         type: config.defaultAgentType,
+        style: "BALANCED",
         prompt: "Play tight-aggressive and return strict JSON only.",
         model: config.ollamaModel,
         seed: `seed-${request.agentId}`
       };
+
+    const style = normalizeAgentStyle(profile.style);
+    const systemPrompt = [stylePromptLine(style), profile.prompt].join("\n");
 
     let action: AgentAction | null = null;
     let reason: string | undefined;
@@ -137,7 +144,7 @@ export const createAgentRunnerServer = async () => {
       const llm = await decideWithLlm({
         ollamaUrl: config.ollamaUrl,
         models: modelOrder,
-        systemPrompt: profile.prompt,
+        systemPrompt,
         observation: request.observation,
         timeoutMs: request.timeoutMs
       });
@@ -155,6 +162,7 @@ export const createAgentRunnerServer = async () => {
           action = decideWithMockAgent({
             agentId: profile.id,
             seed: profile.seed,
+            style,
             observation: request.observation
           });
           invalid = false;
@@ -168,6 +176,7 @@ export const createAgentRunnerServer = async () => {
       action = decideWithMockAgent({
         agentId: profile.id,
         seed: profile.seed,
+        style,
         observation: request.observation
       });
     }

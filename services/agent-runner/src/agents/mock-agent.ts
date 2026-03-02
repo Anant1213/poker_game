@@ -1,9 +1,11 @@
 import seedrandom from "seedrandom";
-import type { AgentAction, Observation } from "@poker/shared";
+import type { AgentAction, AgentStyle, Observation } from "@poker/shared";
+import { normalizeAgentStyle } from "./style";
 
 type MockAgentInput = {
   agentId: string;
   seed: string;
+  style?: AgentStyle | null;
   observation: Observation;
 };
 
@@ -44,11 +46,13 @@ const pickRaiseAmount = (
 export const decideWithMockAgent = ({
   agentId,
   seed,
+  style,
   observation
 }: MockAgentInput): AgentAction => {
   const rng = seedrandom(
     `${agentId}:${seed}:${observation.handId}:${observation.street}:${observation.actionHistory.length}`
   );
+  const profileStyle = normalizeAgentStyle(style);
 
   const strength = preflopStrength(observation.holeCards);
   const toCall = observation.toCall;
@@ -58,12 +62,55 @@ export const decideWithMockAgent = ({
     observation.minRaiseTo !== null &&
     observation.maxRaiseTo !== null;
 
-  const strong = strength >= 23;
-  const playable = strength >= 17;
+  const strongThreshold =
+    profileStyle === "AGGRESSIVE" || profileStyle === "LOOSE_AGGRESSIVE"
+      ? 21
+      : profileStyle === "DEFENSIVE"
+        ? 25
+        : profileStyle === "TIGHT_AGGRESSIVE"
+          ? 24
+          : 23;
+  const playableThreshold =
+    profileStyle === "LOOSE_AGGRESSIVE"
+      ? 14
+      : profileStyle === "DEFENSIVE"
+        ? 19
+        : profileStyle === "TIGHT_AGGRESSIVE"
+          ? 18
+          : 17;
+  const openRaiseChance =
+    profileStyle === "LOOSE_AGGRESSIVE"
+      ? 0.75
+      : profileStyle === "AGGRESSIVE"
+        ? 0.55
+        : profileStyle === "DEFENSIVE"
+          ? 0.12
+          : profileStyle === "TRICKY"
+            ? 0.4
+            : 0.3;
+  const raiseChanceVsBet =
+    profileStyle === "LOOSE_AGGRESSIVE"
+      ? 0.42
+      : profileStyle === "AGGRESSIVE"
+        ? 0.32
+        : profileStyle === "DEFENSIVE"
+          ? 0.05
+          : profileStyle === "TRICKY"
+            ? 0.28
+            : 0.2;
+  const foldPressureThreshold =
+    profileStyle === "DEFENSIVE"
+      ? 0.18
+      : profileStyle === "LOOSE_AGGRESSIVE"
+        ? 0.36
+        : 0.25;
+
+  const strong = strength >= strongThreshold;
+  const playable = strength >= playableThreshold;
   const pressure = stack > 0 ? toCall / stack : 1;
 
   if (toCall === 0) {
-    if (canRaise && (strong || (playable && rng() < 0.3))) {
+    if (canRaise && (strong || (playable && rng() < openRaiseChance))) {
       return {
         action: "RAISE_TO",
         amount: pickRaiseAmount(
@@ -76,11 +123,11 @@ export const decideWithMockAgent = ({
     return { action: "CHECK" };
   }
 
-  if (!playable && pressure > 0.25) {
+  if (!playable && pressure > foldPressureThreshold) {
     return { action: "FOLD" };
   }
 
-  if (canRaise && (strong || (playable && rng() < 0.2))) {
+  if (canRaise && (strong || (playable && rng() < raiseChanceVsBet))) {
     return {
       action: "RAISE_TO",
       amount: pickRaiseAmount(observation.minRaiseTo!, observation.maxRaiseTo!, rng)

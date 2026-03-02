@@ -14,6 +14,7 @@ import {
   type AgentAction,
   type AgentKind,
   type AgentProfile,
+  type AgentStyle,
   type Card,
   type Observation,
   type PublicEvent,
@@ -103,8 +104,26 @@ type HandEndSummary = {
   }>;
 };
 
-const defaultPersonality = (index: number): string =>
-  `You are PokerAgent-${index}. Play solid no-limit Texas Hold'em, prefer value, avoid random bluffs.`;
+const defaultStyles: AgentStyle[] = [
+  "TIGHT_AGGRESSIVE",
+  "BALANCED",
+  "AGGRESSIVE",
+  "DEFENSIVE",
+  "LOOSE_AGGRESSIVE",
+  "TRICKY"
+];
+
+const styleInstruction = (style: AgentStyle): string => {
+  if (style === "AGGRESSIVE") return "Apply frequent raise pressure.";
+  if (style === "DEFENSIVE") return "Prefer pot control and disciplined folds.";
+  if (style === "LOOSE_AGGRESSIVE") return "Enter more pots and bet assertively.";
+  if (style === "TIGHT_AGGRESSIVE") return "Play selective ranges and push value.";
+  if (style === "TRICKY") return "Mix lines with occasional traps and selective bluffs.";
+  return "Stay balanced and fundamentally sound.";
+};
+
+const defaultPersonality = (index: number, style: AgentStyle): string =>
+  `You are PokerAgent-${index}. ${styleInstruction(style)} Return strict JSON action output only.`;
 
 const safeJson = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -552,11 +571,13 @@ export class PokerEngineService {
     const next: AgentRegistry[] = [...existing];
     for (let i = existing.length; i < count; i += 1) {
       const id = `agent-${i + 1}`;
+      const style = defaultStyles[i % defaultStyles.length]!;
       const profile: AgentProfile = {
         id,
         name: `Agent ${i + 1}`,
         type: (process.env.DEFAULT_AGENT_TYPE as "MOCK" | "LLM" | undefined) ?? "LLM",
-        prompt: defaultPersonality(i + 1),
+        style,
+        prompt: defaultPersonality(i + 1, style),
         model: process.env.OLLAMA_MODEL ?? null,
         seed: `seed-${id}`
       };
