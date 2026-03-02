@@ -1,0 +1,2 @@
+# This project is built with TypeScript/Node.js and does not require Python packages.
+# The file is intentionally kept for environments that expect requirements.txt.

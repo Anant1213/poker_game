@@ -1,0 +1,19 @@
+{
+  "name": "poker-llm-arena",
+  "private": true,
+  "packageManager": "pnpm@10.8.0",
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "db:migrate": "pnpm --filter @poker/engine prisma:migrate",
+    "db:generate": "pnpm --filter @poker/engine prisma:generate"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.3"
+  }
+}
